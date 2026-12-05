@@ -22,8 +22,8 @@
   if (cfg.frameOrigin) {
     try {
       var parsed = new URL(cfg.frameOrigin);
-      if (parsed.protocol === 'https:' && parsed.origin === cfg.frameOrigin && parsed.origin !== location.origin) {
-        frameOrigin = parsed.origin;
+      if (parsed.protocol === 'https:' && /^\/[A-Za-z0-9\/_-]+$/.test(parsed.pathname) && parsed.origin !== location.origin) {
+        frameOrigin = cfg.frameOrigin.replace(/\/$/, '');
       }
     } catch (e) {}
   }

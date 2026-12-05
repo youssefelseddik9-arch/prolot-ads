@@ -45,7 +45,7 @@ window.PROLOT_ADS = {
 
   // Static third-party origin for the ad document. This is NOT the app origin.
   // allow-same-origin is permitted only there, never on prolot.netlify.app.
-  frameOrigin: 'https://cdn.jsdelivr.net/gh/youssefelseddik9-arch/prolot@main',
+  frameOrigin: 'https://youssefelseddik9-arch.github.io/prolot-ads',
 
   // Only 'direct' is a supported delivery mode. The loader and build-csp.mjs
   // both read this field; an unknown value keeps the site ad-free.
@@ -101,6 +101,7 @@ window.PROLOT_ADS = {
     'calculator-bottom': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
     'article-bottom': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
     'article-rail': { unit: 'native', minHeight: 600 },
+    'blog-top': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
   },
 
   // Full-screen interstitial on Calculate / Compare. FAIL-CLOSED: `enabled`
