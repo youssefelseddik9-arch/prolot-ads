@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob:; script-src * 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox">
+<title>ad</title>
+<style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style>
+</head>
+<body>
+<!-- Ad isolation frame (opaque origin).
+     Adsterra's invoke.js loads its child script from a rotating host and needs
+     eval, which the app's hash-only CSP forbids. This page has its own
+     path-specific CSP in _headers and embedded with sandbox="allow-scripts"
+     on the app origin. allow-same-origin is used only on a separate origin,
+     so the network's code cannot read the app's DOM or storage. -->
+<div id="host"></div>
+<script src="../ads/ads.config.js"></script>
+<script>
+(function () {
+  var name = decodeURIComponent((location.hash || '').slice(1));
+  var cfg = window.PROLOT_ADS || {};
+  var unit = cfg.units && cfg.units[name];
+  if (!unit) return;
+
+  var host = document.getElementById('host');
+
+  if (unit.atOptions && unit.src) {
+    window.atOptions = unit.atOptions;
+    var s = document.createElement('script');
+    s.src = unit.src;
+    s.async = true;
+    host.appendChild(s);
+    return;
+  }
+
+  if (unit.html) {
+    var tpl = document.createElement('div');
+    tpl.innerHTML = unit.html;
+    while (tpl.firstChild) host.appendChild(tpl.firstChild);
+    Array.prototype.slice.call(host.querySelectorAll('script')).forEach(function (old) {
+      var fresh = document.createElement('script');
+      Array.prototype.forEach.call(old.attributes, function (a) {
+        fresh.setAttribute(a.name, a.value);
+      });
+      fresh.text = old.textContent;
+      old.parentNode.replaceChild(fresh, old);
+    });
+  }
+})();
+
+// Tell the parent whether anything actually painted, so the slot can collapse
+// instead of leaving a blank box when the network returns nothing.
+(function () {
+  var host = document.getElementById('host');
+  var tries = 0;
+  var saidEmpty = false;
+  var timer = setInterval(function () {
+    tries++;
+    // An invoke.js placeholder frame can be present with NO creative, so count
+    // only painted, non-placeholder content inside #host. Keep watching after
+    // 'empty' so a late creative can still reopen the slot. LIMITATION: an opaque
+    // sandbox cannot prove what an about:blank child contains, so this remains a
+    // heuristic until delivery moves to a separate origin or a compatible API.
+    var painted = Array.prototype.some.call(host.querySelectorAll('*'), function (el) {
+      if (el.tagName === 'SCRIPT' || (el.id && el.id.indexOf('nl-badge') !== -1)) return false;
+      var r = el.getBoundingClientRect();
+      if (r.width <= 20 || r.height <= 20) return false;
+      if (el.tagName === 'IFRAME') {
+        var src = el.getAttribute('src') || '';
+        var srcdoc = el.getAttribute('srcdoc') || '';
+        return src.length > 0 || srcdoc.length > 50;
+      }
+      return true;
+    });
+    if (painted) { clearInterval(timer); parent.postMessage({ prolotAd: 'filled' }, '*'); return; }
+    if (tries > 20 && !saidEmpty) { saidEmpty = true; parent.postMessage({ prolotAd: 'empty' }, '*'); }
+    if (tries > 80) clearInterval(timer);
+  }, 500);
+})();
+</script>
+</body>
+</html>

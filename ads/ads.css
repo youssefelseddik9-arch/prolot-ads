@@ -1,0 +1,183 @@
+/* Ad slot chrome.
+   Before a unit mounts the slot must take no space AND still be observable:
+   display:none would make IntersectionObserver never fire, so it is a 1px
+   collapsed block instead. On mount it expands with its reserved height. */
+
+[data-ad-slot] {
+  position: relative;
+  display: block;
+  height: 0;
+  min-height: 1px; /* keeps the slot observable while collapsed */
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+[data-ad-slot].ad-ready {
+  height: auto;
+  overflow: visible;
+  max-width: 780px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+
+[data-ad-slot] .ad-label {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #6f6a70;
+  text-align: center;
+}
+
+[data-ad-slot] .ad-body {
+  min-height: var(--ad-min-h, 250px);
+  overflow: hidden;
+}
+
+/* Opaque-origin frame that hosts the network code. It is sized from the unit
+   declaration in ads.config.js; max-width keeps a 728px unit inside a phone. */
+[data-ad-slot] .ad-frame {
+  display: block;
+  max-width: 100%;
+  border: 0;
+}
+
+/* The unit mounted but nothing was painted (no inventory / blocked / wrong
+   domain). Collapse so the reader never sees an empty box with a label. */
+[data-ad-slot].ad-empty {
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+[data-ad-slot].ad-empty .ad-label {
+  display: none !important;
+}
+
+/* Side rail: only where there is genuinely empty margin beside the 780px
+   article column. Below 1400px it would sit on the text, so it never renders. */
+/* 1440px, not 1400: the article column is 780px centred, so below 1440 the
+   right margin is narrower than the 300px rail and it would cover the text
+   (measured: overlap starts under 1428px). */
+@media (min-width: 1440px) {
+  [data-ad-slot="article-rail"].ad-ready {
+    position: fixed;
+    top: 50%;
+    right: 24px;
+    transform: translateY(-50%);
+    width: 300px;
+    max-width: 300px;
+    margin: 0;
+    padding: 0;
+    z-index: 20;
+  }
+  [data-ad-slot="article-rail"] .ad-body {
+    min-height: var(--ad-min-h, 600px);
+  }
+}
+
+/* Below 1440px there is no free margin, so the rail is not rendered at all —
+   display:none also stops the observer from firing, i.e. no request is made for
+   an ad that would never be shown. */
+@media (max-width: 1439px) {
+  [data-ad-slot="article-rail"] {
+    display: none !important;
+  }
+}
+
+/* RTL: the rail belongs on the left. */
+[dir="rtl"] [data-ad-slot="article-rail"].ad-ready {
+  right: auto;
+  left: 24px;
+}
+
+@media (max-width: 767px) {
+  [data-ad-slot].ad-ready {
+    margin: 32px auto;
+  }
+}
+
+@media print {
+  [data-ad-slot] {
+    display: none !important;
+  }
+}
+
+/* Full-screen interstitial. Created on demand by ads.js only after a
+   Calculate / Compare click; nothing is loaded or painted on page load. */
+.ad-interstitial {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 56px 16px 24px;
+  background: rgba(10, 10, 12, 0.96);
+  box-sizing: border-box;
+}
+
+.ad-interstitial .ad-label {
+  display: block;
+  color: #a09c9f;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .ad-interstitial .ad-label {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ad-interstitial .ad-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+}
+
+.ad-interstitial .ad-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #3a3538;
+  border-radius: 50%;
+  background: #18181c;
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ad-interstitial .ad-close:focus-visible {
+  outline: 2px solid #ff8f5c;
+  outline-offset: 2px;
+}
+
+[dir="rtl"] .ad-interstitial .ad-close {
+  right: auto;
+  left: 12px;
+}
+
+.ad-interstitial .ad-body > iframe {
+  max-width: 100%;
+  max-height: calc(100vh - 140px);
+  border: 0;
+}
+
+@media print {
+  .ad-interstitial { display: none !important; }
+}
