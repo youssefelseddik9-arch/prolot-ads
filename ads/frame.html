@@ -54,25 +54,46 @@
   var host = document.getElementById('host');
   var tries = 0;
   var saidEmpty = false;
+
+  function visibleBox(el) {
+    var view = el.ownerDocument.defaultView;
+    for (var node = el; node && node.nodeType === 1; node = node.parentElement) {
+      var style = view.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number(style.opacity) === 0) return false;
+    }
+    var r = el.getBoundingClientRect();
+    return r.width > 20 && r.height > 20;
+  }
+
+  function painted(el) {
+    if (!visibleBox(el)) return false;
+    if (/^(IMG|CANVAS|VIDEO|SVG|IFRAME|OBJECT|EMBED)$/.test(el.tagName)) return true;
+    if ((el.textContent || '').trim()) return true;
+    var style = el.ownerDocument.defaultView.getComputedStyle(el);
+    return style.backgroundImage !== 'none' ||
+      (style.backgroundColor !== 'transparent' && !/^rgba\(0,\s*0,\s*0,\s*0\)$/.test(style.backgroundColor));
+  }
+
   var timer = setInterval(function () {
     tries++;
-    // An invoke.js placeholder frame can be present with NO creative, so count
-    // only painted, non-placeholder content inside #host. Keep watching after
-    // 'empty' so a late creative can still reopen the slot. LIMITATION: an opaque
-    // sandbox cannot prove what an about:blank child contains, so this remains a
-    // heuristic until delivery moves to a separate origin or a compatible API.
-    var painted = Array.prototype.some.call(host.querySelectorAll('*'), function (el) {
+    // Dimensions alone are not a creative. Require visible text, media or a
+    // painted background, and inspect readable about:blank/srcdoc documents.
+    var hasCreative = Array.prototype.some.call(host.querySelectorAll('*'), function (el) {
       if (el.tagName === 'SCRIPT' || (el.id && el.id.indexOf('nl-badge') !== -1)) return false;
-      var r = el.getBoundingClientRect();
-      if (r.width <= 20 || r.height <= 20) return false;
-      if (el.tagName === 'IFRAME') {
-        var src = el.getAttribute('src') || '';
-        var srcdoc = el.getAttribute('srcdoc') || '';
-        return src.length > 0 || srcdoc.length > 50;
+      if (el.tagName !== 'IFRAME') return painted(el);
+      if (!visibleBox(el)) return false;
+      var src = el.getAttribute('src') || '';
+      var srcdoc = el.getAttribute('srcdoc') || '';
+      if (!src || /^about:blank(?:#|$)/i.test(src) || srcdoc) {
+        try {
+          var doc = el.contentDocument;
+          if (!doc || !doc.body) return false;
+          return Array.prototype.some.call(doc.body.querySelectorAll('*'), painted);
+        } catch (e) { return false; }
       }
-      return true;
+      return !/^javascript:/i.test(src);
     });
-    if (painted) { clearInterval(timer); parent.postMessage({ prolotAd: 'filled' }, '*'); return; }
+    if (hasCreative) { clearInterval(timer); parent.postMessage({ prolotAd: 'filled' }, '*'); return; }
     if (tries > 20 && !saidEmpty) { saidEmpty = true; parent.postMessage({ prolotAd: 'empty' }, '*'); }
     if (tries > 80) clearInterval(timer);
   }, 500);

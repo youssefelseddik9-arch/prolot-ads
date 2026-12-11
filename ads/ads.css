@@ -32,6 +32,12 @@
   text-align: center;
 }
 
+/* Arabic and Hebrew must keep joined letters and their own casing. */
+[dir="rtl"] [data-ad-slot] .ad-label {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 [data-ad-slot] .ad-body {
   min-height: var(--ad-min-h, 250px);
   overflow: hidden;

@@ -126,19 +126,38 @@
   // ── full-screen interstitial (Calculate / Compare) ───────────────────────
   var INTER_SESSION_KEY = 'prolot_interstitial_shown';
   var interOpen = false;
+  var interShown = false;
   var lastTrigger = null;
 
   function interstitialConfig() {
     var i = cfg.interstitial;
     if (!i || !i.enabled || !i.unit) return null;
     if (!i.unit.src || !/^https?:\/\//i.test(i.unit.src)) return null;
+    // An interstitial zone is a distinct format. A banner/native key left in
+    // this field would open an unauthorised full-screen unit, so fail closed.
+    var key = i.unit.atOptions && i.unit.atOptions.key;
+    if (!key || !String(key).trim()) return null;
     return i;
   }
 
+  function resultReady(id) {
+    var el;
+    if (id === 'btn-calculate') {
+      el = document.getElementById('results-container');
+      return !!(el && el.classList.contains('active'));
+    }
+    if (id === 'btn-compare-specs') el = document.getElementById('specs-comparison-card');
+    else if (id === 'btn-pf-compare') el = document.getElementById('pf-comparison-card');
+    // A configured trigger with no recognised result contract must stay closed.
+    return !!(el && getComputedStyle(el).display !== 'none' && el.querySelector('tbody tr'));
+  }
+
   function canOpenInterstitial() {
-    if (!interstitialConfig() || interOpen) return false;
+    var i = interstitialConfig();
+    if (!i || interOpen) return false;
+    if (i.oncePerSession !== false && interShown) return false;
     try { if (localStorage.getItem('prolot_ads') === 'off') return false; } catch (e) {}
-    if (interstitialConfig().oncePerSession !== false) {
+    if (i.oncePerSession !== false) {
       try { if (sessionStorage.getItem(INTER_SESSION_KEY) === '1') return false; } catch (e) {}
     }
     return true;
@@ -174,8 +193,10 @@
 
   function showInterstitial(trigger) {
     if (!canOpenInterstitial()) return;
+    if (!trigger || !resultReady(trigger.id)) return;
     var i = interstitialConfig();
     interOpen = true;
+    interShown = i.oncePerSession !== false;
     lastTrigger = trigger || null;
     try { sessionStorage.setItem(INTER_SESSION_KEY, '1'); } catch (e) {}
 
@@ -223,14 +244,29 @@
     ids.forEach(function (id) {
       var btn = document.getElementById(id);
       if (!btn) return;
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (event) {
+        if (!event.isTrusted) return;
         setTimeout(function () { showInterstitial(btn); }, delay);
       });
     });
   }
 
+  function placeResultSlot() {
+    var slot = document.querySelector('[data-ad-slot="calculator-results"]');
+    var grid = document.querySelector('.calc-grid');
+    if (!slot || !grid || !grid.parentNode) return false;
+    // A 728px creative is clipped inside the narrow results column. Put the
+    // existing slot in the full-width row after the calculator instead.
+    grid.parentNode.insertBefore(slot, grid.nextSibling);
+    return true;
+  }
+
   function start() {
-    var slots = Array.prototype.slice.call(document.querySelectorAll('[data-ad-slot]'));
+    var resultPlaced = placeResultSlot();
+    var slots = Array.prototype.slice.call(document.querySelectorAll('[data-ad-slot]')).filter(function (slot) {
+      // Both calculator slots share one unit; the full-width result slot wins.
+      return !resultPlaced || slot.getAttribute('data-ad-slot') !== 'calculator-bottom';
+    });
     if (!slots.length) return;
 
     var live = slots.filter(function (s) {
@@ -242,24 +278,63 @@
     });
     if (!live.length) return;
 
+    // The fixed article rail lives in the viewport margin from the first paint.
+    // Re-evaluate this on resize: its footer sentinel is not its visible position.
+    function railIsImmediate(s) {
+      return s.getAttribute('data-ad-slot') === 'article-rail' &&
+        window.matchMedia('(min-width: 1440px)').matches &&
+        getComputedStyle(s).display !== 'none';
+    }
+    var immediate = live.filter(railIsImmediate);
+    var lazy = live.filter(function (s) { return immediate.indexOf(s) === -1; });
+    immediate.forEach(mount);
+    if (!lazy.length) return;
+
     if (!('IntersectionObserver' in window)) {
-      live.forEach(mount);
+      lazy.forEach(mount);
       return;
+    }
+
+    function pruneMounted() {
+      for (var i = lazy.length - 1; i >= 0; i--) {
+        var conf = cfg.slots[lazy[i].getAttribute('data-ad-slot')];
+        if (!mounted[unitName(conf)]) continue;
+        io.unobserve(lazy[i]);
+        lazy.splice(i, 1);
+      }
+    }
+    function mountLazy(s) {
+      mount(s);
+      pruneMounted();
     }
 
     var io = new IntersectionObserver(
       function (entries) {
         entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          io.unobserve(entry.target);
-          mount(entry.target);
+          if (entry.isIntersecting) mountLazy(entry.target);
         });
       },
       { rootMargin: '300px 0px' }
     );
-    live.forEach(function (s) {
+    lazy.forEach(function (s) {
       io.observe(s);
     });
+
+    // Geometry is a fallback for a delayed observer callback (notably after
+    // Calculate or a fast scroll). Settled slots leave the pending collection.
+    function checkVisible() {
+      if (!lazy.length) return;
+      lazy.slice().forEach(function (s) {
+        if (railIsImmediate(s)) { mountLazy(s); return; }
+        var r = s.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        if (r.bottom < -300 || r.top > window.innerHeight + 300) return;
+        mountLazy(s);
+      });
+    }
+    window.addEventListener('scroll', checkVisible, { passive: true });
+    window.addEventListener('resize', checkVisible);
+    checkVisible();
   }
 
   function boot() { start(); setupInterstitial(); }

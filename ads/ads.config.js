@@ -15,11 +15,9 @@
                                      ship a container div).
 
    Rules baked into this site:
-     · calculator — one banner, very bottom of the page, above the footer
-     · article    — one rectangle at the end + one native in the right margin
-                    (that margin only exists at ≥1400px, so the rail never
-                    overlaps text and never loads on a phone)
-     · blog index — none, on purpose
+     · calculator — one full-width banner after the calculator grid
+     · article    — one banner at the end; the Native side rail is disabled
+     · blog index — one banner above the article grid
 
    Network constraints:
      1. `atOptions` is a global; two atOptions units on ONE page collide. Each
@@ -54,10 +52,8 @@ window.PROLOT_ADS = {
   // Hosts the CSP must allow. scripts/build-csp.mjs reads this array, so the
   // header and the loader cannot drift apart.
   //
-  // bauval.org was dropped 2026-11-03 (F2): its two zones returned an empty
-  // frame on every device when checked directly, and the domain sits on the
-  // Fanboy Ultimate blocklist — zero revenue, so zero reason to keep it in the
-  // policy. Only hosts with a measured-serving unit appear here.
+  // The owner supplied a new mobile 320x50 unit on 2026-12-10. It replaces
+  // Native after observed unsuitable inventory; only measured units are used.
   // Empty by design since 2026-11-24: the network's code now runs in
   // /ads/frame.html, whose path-scoped CSP allows the rotating creative hosts.
   // Keeping them in the APP policy would authorise third-party scripts on every
@@ -78,35 +74,30 @@ window.PROLOT_ADS = {
       src: 'https://www.highrevenueformat.com/f0544a320ecda8659d6fa95aa60147df/invoke.js',
     },
 
-    // Native banner — adapts to its container, used in the article side rail
-    native: {
-      size: [300, 600],
-      html:
-        '<script async data-cfasync="false" src="https://pl32139776.profitableratecpmnetwork.com/e7b52ef5114d1d9abb5894fdb0edf82a/invoke.js"></script>' +
-        '<div id="container-e7b52ef5114d1d9abb5894fdb0edf82a"></div>',
+    // 320x50 — owner-supplied mobile banner, replacing unsuitable Native inventory
+    banner320: {
+      size: [320, 50],
+      atOptions: { key: 'fb8c57b7b4138163e9215ebf1e26fc6e', format: 'iframe', height: 50, width: 320, params: {} },
+      src: 'https://bauval.org/22/fb8c57b7b4138163e9215ebf1e26fc6e',
     },
   },
 
   slots: {
     // `unit` may be one name or {mobile, desktop} to pick by viewport.
-    // Only these two units ever served when checked directly. The bauval.org
-    // 320x50 and 300x250 zones were deleted from `units` on 2026-11-03 rather
-    // than left as dormant config: an unused unit is still a reason for its
-    // host to stay in the CSP, and it measured zero.
-    // First slot near the results: it mounts as soon as Calculate reveals the
-    // results, so a visitor actually sees an ad. The mounted[] guard in ads.js
-    // means the same unit is not requested twice — the bottom slot is simply
-    // skipped when this one already mounted.
-    'calculator-results': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
-    'calculator-bottom': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
-    'article-bottom': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
-    'article-rail': { unit: 'native', minHeight: 600 },
-    'blog-top': { unit: { mobile: 'native', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 280 },
+    // The result slot is relocated after .calc-grid so the 728px creative is
+    // not clipped. It wins the shared-unit guard, so calculator-bottom stays
+    // unused. The Native article rail is disabled; article-bottom is the only
+    // article placement. Mobile slots use the owner-supplied 320x50 unit.
+    'calculator-results': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
+    'calculator-bottom': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
+    'article-bottom': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
+    'article-rail': { unit: '', minHeight: 50 },
+    'blog-top': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
   },
 
   // Full-screen interstitial on Calculate / Compare. FAIL-CLOSED: `enabled`
   // stays false until a REAL Adsterra Interstitial zone is pasted below. The
-  // banner and native zone keys above are different formats and must NOT be
+  // banner zone keys above are different formats and must NOT be
   // reused here — that misrepresents the creative to the network.
   //
   // TO ENABLE (owner, 3 steps):
