@@ -93,6 +93,7 @@ window.PROLOT_ADS = {
     'article-bottom': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
     'article-rail': { unit: '', minHeight: 50 },
     'blog-top': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
+    'longtail-bottom': { unit: { mobile: 'banner320', desktop: 'banner728' }, minHeight: 90, minHeightMobile: 50 },
   },
 
   // Full-screen interstitial on Calculate / Compare. FAIL-CLOSED: `enabled`
